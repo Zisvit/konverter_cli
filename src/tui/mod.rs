@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 struct TerminalGuard;
 
@@ -175,7 +175,14 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
             while let Ok((id, status)) = rx.try_recv() {
                 if let Some(j) = app.jobs.iter_mut().find(|j| j.id == id) {
                     if j.status != JobStatus::Canceled {
+                        let done = matches!(
+                            status,
+                            JobStatus::Done | JobStatus::Failed(_) | JobStatus::Canceled
+                        );
                         j.status = status;
+                        if done {
+                            j.finished_at = Some(Instant::now());
+                        }
                     }
                 }
             }
@@ -337,6 +344,14 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                     KeyCode::Char('?') => {
                         app.show_help = !app.show_help;
                     }
+                    KeyCode::Char('f') => {
+                        app.force_overwrite = !app.force_overwrite;
+                        app.message = if app.force_overwrite {
+                            "Force overwrite: ON (existing outputs may be replaced)".into()
+                        } else {
+                            "Force overwrite: OFF".into()
+                        };
+                    }
                     KeyCode::Char('o') => {
                         let path = if let Some(job) = app.jobs.get(app.job_selected) {
                             Some(job.output.clone())
@@ -414,6 +429,8 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                                 to: to.clone(),
                                 status: JobStatus::Queued,
                                 cancel: cancel.clone(),
+                                started_at: Instant::now(),
+                                finished_at: None,
                             });
                             let ctx = ConvertContext {
                                 cancel: cancel.clone(),

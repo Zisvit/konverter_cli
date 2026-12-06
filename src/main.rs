@@ -39,14 +39,14 @@ fn main() -> anyhow::Result<()> {
                 .ok_or_else(|| KonverterError::UnknownFormat(input.display().to_string()))?;
             let target = to.trim().trim_start_matches('.').to_ascii_lowercase();
             let output = output.unwrap_or_else(|| default_output(&input, &target));
+            if output == input {
+                anyhow::bail!("refusing to overwrite input file: {}", input.display());
+            }
             if output.exists() && !force {
                 anyhow::bail!(
                     "output exists: {} (use --force to overwrite)",
                     output.display()
                 );
-            }
-            if output == input {
-                anyhow::bail!("refusing to overwrite input file: {}", input.display());
             }
             let job = ConversionJob::new(1, input, output.clone(), detected.id, target);
             let ctx = ConvertContext::default();

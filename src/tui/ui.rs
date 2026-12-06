@@ -1,6 +1,6 @@
 use crate::tui::app::{App, Pane};
 use crate::tui::file_browser::is_parent;
-use crate::tui::jobs::status_label;
+use crate::tui::jobs::status_label_with_time;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -100,7 +100,7 @@ pub fn draw(f: &mut Frame, app: &App) {
                 j.from,
                 j.to,
                 j.output.display(),
-                status_label(&j.status)
+                status_label_with_time(&j.status, j.started_at, j.finished_at)
             ))
         })
         .collect();
@@ -125,8 +125,9 @@ pub fn draw(f: &mut Frame, app: &App) {
     } else {
         String::new()
     };
+    let force = if app.force_overwrite { "ON" } else { "OFF" };
     let help = Paragraph::new(Line::from(vec![Span::raw(format!(
-        "Pane: {pane}{search} | {}",
+        "Pane: {pane}{search} | force:{force} | {}",
         app.message
     ))]))
     .block(Block::default().borders(Borders::ALL).title("Status"))
@@ -147,6 +148,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             Line::from(".: toggle hidden files"),
             Line::from("/: search/filter files"),
             Line::from("c: convert marked/current file to selected format"),
+            Line::from("f: toggle force overwrite (replace existing outputs)"),
             Line::from("x: cancel selected running/queued job"),
             Line::from("r: refresh directory"),
             Line::from("o: open selected job output / current entry"),

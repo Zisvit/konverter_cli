@@ -19,6 +19,8 @@ pub struct JobView {
     pub to: String,
     pub status: JobStatus,
     pub cancel: Arc<AtomicBool>,
+    pub started_at: std::time::Instant,
+    pub finished_at: Option<std::time::Instant>,
 }
 
 pub struct App {
@@ -37,6 +39,7 @@ pub struct App {
     pub search: String,
     pub search_mode: bool,
     pub show_help: bool,
+    pub force_overwrite: bool,
 }
 
 impl App {
@@ -52,11 +55,12 @@ impl App {
             jobs: Vec::new(),
             job_selected: 0,
             next_job_id: 1,
-            message: "q quit | Tab pane | Enter open | Space mark | a all | . hidden | / search | c convert | x cancel | o open | ? help | r refresh".into(),
+            message: "q quit | Tab pane | Enter open | Space mark | a all | . hidden | / search | c convert | f force | x cancel | o open | ? help | r refresh".into(),
             show_hidden: false,
             search: String::new(),
             search_mode: false,
             show_help: false,
+            force_overwrite: false,
         }
     }
 

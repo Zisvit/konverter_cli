@@ -11,7 +11,7 @@ It supports common built-in data conversions and can delegate to external tools 
 - Format detection by extension, with magic-byte fallback.
 - Built-in data conversions: JSON/YAML/TOML/XML/CSV.
 - External backends (when available): ffmpeg, imagemagick, libreoffice, pandoc, archive tools, subtitle/font/ebook tools.
-- Safe output handling: refuses to overwrite existing output unless `--force` (CLI). TUI refuses overwriting an existing output path.
+- Safe output handling: refuses to overwrite existing output unless `--force` (CLI). TUI refuses overwriting an existing output by default; press `f` to toggle force overwrite.
 
 ## Build
 
@@ -51,10 +51,13 @@ cargo run -- convert ./input.json --to yaml -o ./output.yaml --force
 - `.` toggle hidden files
 - `/` filter/search current directory
 - `c` convert marked/current file to selected format
+- `f` toggle force overwrite
 - `x` cancel selected running/queued job
 - `r` refresh
 - `o` open selected job output / current entry
 - `?` help
+
+The Jobs panel shows status and elapsed time for each job.
 
 ## Notes
 
