@@ -60,7 +60,7 @@ impl Backend for FfmpegBackend {
             job.input.display().to_string(),
             job.output.display().to_string(),
         ];
-        run_command("ffmpeg", &args)?;
+        run_command("ffmpeg", &args, ctx)?;
         Ok(ConvertResult {
             output: job.output.clone(),
         })

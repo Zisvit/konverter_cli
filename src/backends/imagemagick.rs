@@ -16,12 +16,17 @@ impl ImageMagickBackend {
             "heic", "ppm",
         ]
     }
-    fn program() -> &'static str {
+    fn program() -> Option<&'static str> {
         if tool_available("magick") {
-            "magick"
-        } else {
-            "convert"
+            return Some("magick");
         }
+        #[cfg(not(windows))]
+        {
+            if tool_available("convert") {
+                return Some("convert");
+            }
+        }
+        None
     }
 }
 
@@ -38,7 +43,7 @@ impl Backend for ImageMagickBackend {
         }
     }
     fn available(&self) -> bool {
-        tool_available("magick") || tool_available("convert")
+        Self::program().is_some()
     }
     fn supported_routes(&self) -> Vec<ConversionRoute> {
         let fmts = Self::formats();
@@ -61,12 +66,17 @@ impl Backend for ImageMagickBackend {
         if ctx.is_canceled() {
             return Err(KonverterError::ConversionFailed("canceled".into()));
         }
-        let program = Self::program();
+        let program = Self::program().ok_or_else(|| KonverterError::BackendUnavailable {
+            backend: "imagemagick".into(),
+            hint:
+                "Install ImageMagick and ensure `magick` (or `convert` on non-Windows) is in PATH"
+                    .into(),
+        })?;
         let args = vec![
             job.input.display().to_string(),
             job.output.display().to_string(),
         ];
-        run_command(program, &args)?;
+        run_command(program, &args, ctx)?;
         Ok(ConvertResult {
             output: job.output.clone(),
         })
