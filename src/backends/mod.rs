@@ -1,4 +1,10 @@
+pub mod archive;
 pub mod data;
+pub mod ebook;
 pub mod ffmpeg;
+pub mod font;
 pub mod imagemagick;
+pub mod libreoffice;
+pub mod pandoc;
 pub mod process;
+pub mod subtitle;

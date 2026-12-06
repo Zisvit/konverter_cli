@@ -24,14 +24,7 @@ fn spawn_reader<R: Read + Send + 'static>(mut reader: R) -> Arc<Mutex<String>> {
     buf
 }
 
-pub fn run_command(program: &str, args: &[String], ctx: &ConvertContext) -> Result<()> {
-    let mut child = Command::new(program)
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| KonverterError::ConversionFailed(format!("failed to start {program}: {e}")))?;
-
+fn wait_child(mut child: std::process::Child, program: &str, ctx: &ConvertContext) -> Result<()> {
     let stdout_buf = child.stdout.take().map(spawn_reader);
     let stderr_buf = child.stderr.take().map(spawn_reader);
 
@@ -77,6 +70,32 @@ pub fn run_command(program: &str, args: &[String], ctx: &ConvertContext) -> Resu
             }
         }
     }
+}
+
+pub fn run_command(program: &str, args: &[String], ctx: &ConvertContext) -> Result<()> {
+    let child = Command::new(program)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| KonverterError::ConversionFailed(format!("failed to start {program}: {e}")))?;
+    wait_child(child, program, ctx)
+}
+
+pub fn run_command_in_dir(
+    program: &str,
+    args: &[String],
+    dir: &Path,
+    ctx: &ConvertContext,
+) -> Result<()> {
+    let child = Command::new(program)
+        .args(args)
+        .current_dir(dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| KonverterError::ConversionFailed(format!("failed to start {program}: {e}")))?;
+    wait_child(child, program, ctx)
 }
 
 pub fn ensure_input(input: &Path) -> Result<()> {
