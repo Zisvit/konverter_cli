@@ -18,6 +18,7 @@ pub enum Category {
 }
 
 impl Category {
+    #[allow(dead_code)]
     pub fn label(&self) -> &'static str {
         match self {
             Category::Image => "Image",
@@ -119,4 +120,15 @@ pub fn known_formats() -> Vec<Format> {
         Format::new("gltf", &["gltf"], Category::Model3D),
         Format::new("glb", &["glb"], Category::Model3D),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Category;
+
+    #[test]
+    fn category_labels_work() {
+        assert_eq!(Category::Image.label(), "Image");
+        assert_eq!(Category::Model3D.label(), "3D");
+    }
 }

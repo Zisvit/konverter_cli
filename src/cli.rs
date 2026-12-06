@@ -5,7 +5,7 @@ use std::path::PathBuf;
 #[command(
     name = "konverter",
     version,
-    about = "Cross-platform TUI/CLI file converter"
+    about = "Cross-platform TUI file converter"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -14,24 +14,34 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
-    /// Open the TUI file browser (default)
-    Tui { path: Option<PathBuf> },
-    /// Convert a file to another format
+    /// Run interactive TUI
+    Tui {
+        /// Start directory
+        path: Option<PathBuf>,
+    },
+    /// Convert a file
     Convert {
+        /// Input file
         input: PathBuf,
+        /// Target format, e.g. png, mp3, pdf
         #[arg(long)]
         to: String,
+        /// Output file path
         #[arg(short, long)]
         output: Option<PathBuf>,
+        /// Overwrite output if it exists
+        #[arg(long)]
+        force: bool,
     },
-    /// List supported conversion routes
+    /// List supported formats/routes
     ListFormats {
+        /// Show only routes whose backend is available
         #[arg(long)]
         available: bool,
     },
-    /// Show backend availability and tool hints
+    /// Show backend availability
     Backends,
-    /// Detect the format of a file
+    /// Detect input format
     Detect { input: PathBuf },
 }
 
@@ -42,11 +52,18 @@ mod tests {
 
     #[test]
     fn parses_convert() {
-        let cli = Cli::parse_from(["konverter", "convert", "in.json", "--to", "yaml"]);
+        let cli = Cli::try_parse_from(["konverter", "convert", "in.png", "--to", "jpg"]).unwrap();
         match cli.command.unwrap() {
-            Commands::Convert { input, to, .. } => {
-                assert_eq!(input, PathBuf::from("in.json"));
-                assert_eq!(to, "yaml");
+            Commands::Convert {
+                input,
+                to,
+                output,
+                force,
+            } => {
+                assert_eq!(input, PathBuf::from("in.png"));
+                assert_eq!(to, "jpg");
+                assert!(output.is_none());
+                assert!(!force);
             }
             _ => panic!("wrong command"),
         }
@@ -54,20 +71,28 @@ mod tests {
 
     #[test]
     fn parses_convert_with_output() {
-        let cli = Cli::parse_from([
+        let cli = Cli::try_parse_from([
             "konverter",
             "convert",
-            "in.json",
+            "in.png",
             "--to",
-            "yaml",
+            "jpg",
             "-o",
-            "out.yaml",
-        ]);
+            "out.jpg",
+            "--force",
+        ])
+        .unwrap();
         match cli.command.unwrap() {
-            Commands::Convert { input, to, output } => {
-                assert_eq!(input, PathBuf::from("in.json"));
-                assert_eq!(to, "yaml");
-                assert_eq!(output, Some(PathBuf::from("out.yaml")));
+            Commands::Convert {
+                input,
+                to,
+                output,
+                force,
+            } => {
+                assert_eq!(input, PathBuf::from("in.png"));
+                assert_eq!(to, "jpg");
+                assert_eq!(output, Some(PathBuf::from("out.jpg")));
+                assert!(force);
             }
             _ => panic!("wrong command"),
         }

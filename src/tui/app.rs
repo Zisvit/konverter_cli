@@ -33,6 +33,10 @@ pub struct App {
     pub job_selected: usize,
     pub next_job_id: u64,
     pub message: String,
+    pub show_hidden: bool,
+    pub search: String,
+    pub search_mode: bool,
+    pub show_help: bool,
 }
 
 impl App {
@@ -48,9 +52,11 @@ impl App {
             jobs: Vec::new(),
             job_selected: 0,
             next_job_id: 1,
-            message:
-                "q quit | Tab pane | Enter open | Space mark | c convert | x cancel | r refresh"
-                    .into(),
+            message: "q quit | Tab pane | Enter open | Space mark | a all | . hidden | / search | c convert | x cancel | o open | ? help | r refresh".into(),
+            show_hidden: false,
+            search: String::new(),
+            search_mode: false,
+            show_help: false,
         }
     }
 
