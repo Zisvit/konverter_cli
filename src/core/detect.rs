@@ -7,11 +7,13 @@ pub struct DetectedFormat {
 }
 
 pub fn detect_format(path: &Path) -> Option<DetectedFormat> {
-    let ext = path.extension()?.to_string_lossy().to_lowercase();
-    let formats = known_formats();
-    for fmt in formats {
-        if fmt.extensions.iter().any(|e| e == &ext) {
-            return Some(DetectedFormat { id: fmt.id });
+    if let Some(ext) = path.extension() {
+        let ext = ext.to_string_lossy().to_lowercase();
+        let formats = known_formats();
+        for fmt in formats {
+            if fmt.extensions.iter().any(|e| e == &ext) {
+                return Some(DetectedFormat { id: fmt.id });
+            }
         }
     }
     // fallback: infer magic bytes
@@ -51,5 +53,15 @@ mod tests {
     #[test]
     fn unknown_extension_returns_none() {
         assert!(detect_format(Path::new("file.unknownextzzz")).is_none());
+    }
+
+    #[test]
+    fn detects_extensionless_file_by_magic_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("noext");
+        // PNG signature
+        std::fs::write(&path, [137u8, 80, 78, 71, 13, 10, 26, 10]).unwrap();
+        let f = detect_format(&path).unwrap();
+        assert_eq!(f.id, "png");
     }
 }
