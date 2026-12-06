@@ -18,9 +18,17 @@ pub struct ConvertResult {
     pub output: PathBuf,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ConvertContext {
     pub cancel: Arc<AtomicBool>,
+}
+
+impl Default for ConvertContext {
+    fn default() -> Self {
+        Self {
+            cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
 }
 
 impl ConvertContext {
