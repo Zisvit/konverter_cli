@@ -12,7 +12,9 @@ impl PandocBackend {
     }
 
     fn formats() -> Vec<&'static str> {
-        vec!["md", "html", "txt", "docx", "odt", "rtf", "epub", "pdf"]
+        vec![
+            "md", "markdown", "html", "txt", "docx", "odt", "rtf", "epub", "pdf",
+        ]
     }
 }
 
@@ -62,6 +64,12 @@ impl Backend for PandocBackend {
             job.output.display().to_string(),
         ];
         run_command("pandoc", &args, ctx)?;
+        if !job.output.exists() {
+            return Err(KonverterError::ConversionFailed(format!(
+                "expected output not found: {}",
+                job.output.display()
+            )));
+        }
         Ok(ConvertResult {
             output: job.output.clone(),
         })

@@ -63,6 +63,12 @@ impl Backend for FontBackend {
         );
         let args = vec!["-lang=ff".into(), "-c".into(), script];
         run_command("fontforge", &args, ctx)?;
+        if !job.output.exists() {
+            return Err(KonverterError::ConversionFailed(format!(
+                "expected output not found: {}",
+                job.output.display()
+            )));
+        }
         Ok(ConvertResult {
             output: job.output.clone(),
         })

@@ -63,6 +63,12 @@ impl Backend for SubtitleBackend {
             job.output.display().to_string(),
         ];
         run_command("ffmpeg", &args, ctx)?;
+        if !job.output.exists() {
+            return Err(KonverterError::ConversionFailed(format!(
+                "expected output not found: {}",
+                job.output.display()
+            )));
+        }
         Ok(ConvertResult {
             output: job.output.clone(),
         })

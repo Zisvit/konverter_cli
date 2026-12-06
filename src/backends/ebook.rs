@@ -12,7 +12,7 @@ impl EbookBackend {
     }
 
     fn formats() -> Vec<&'static str> {
-        vec!["epub", "mobi", "azw3", "fb2", "pdf"]
+        vec!["epub", "mobi", "azw3", "fb2", "pdf", "txt", "html"]
     }
 }
 
@@ -61,6 +61,12 @@ impl Backend for EbookBackend {
             job.output.display().to_string(),
         ];
         run_command("ebook-convert", &args, ctx)?;
+        if !job.output.exists() {
+            return Err(KonverterError::ConversionFailed(format!(
+                "expected output not found: {}",
+                job.output.display()
+            )));
+        }
         Ok(ConvertResult {
             output: job.output.clone(),
         })
