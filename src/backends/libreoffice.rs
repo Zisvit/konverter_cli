@@ -89,7 +89,13 @@ impl Backend for LibreOfficeBackend {
             .ok_or_else(|| KonverterError::ConversionFailed("invalid input name".into()))?;
         let produced = out_dir.join(format!("{stem}.{}", job.to));
         if produced != job.output && produced.exists() {
-            fs::rename(&produced, &job.output)?;
+            if job.output.exists() {
+                fs::remove_file(&job.output)?;
+            }
+            if let Err(_e) = fs::rename(&produced, &job.output) {
+                fs::copy(&produced, &job.output)?;
+                let _ = fs::remove_file(&produced);
+            }
         }
         if !job.output.exists() {
             return Err(KonverterError::ConversionFailed(format!(

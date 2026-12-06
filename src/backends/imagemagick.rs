@@ -77,6 +77,12 @@ impl Backend for ImageMagickBackend {
             job.output.display().to_string(),
         ];
         run_command(program, &args, ctx)?;
+        if !job.output.exists() {
+            return Err(KonverterError::ConversionFailed(format!(
+                "expected output not found: {}",
+                job.output.display()
+            )));
+        }
         Ok(ConvertResult {
             output: job.output.clone(),
         })

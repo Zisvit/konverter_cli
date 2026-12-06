@@ -56,11 +56,16 @@ impl Backend for FontBackend {
         if ctx.is_canceled() {
             return Err(KonverterError::ConversionFailed("canceled".into()));
         }
-        let script = format!(
-            "Open('{}'); Generate('{}')",
-            job.input.display(),
-            job.output.display()
-        );
+        let input = job.input.display().to_string();
+        let output = job.output.display().to_string();
+        for p in [&input, &output] {
+            if p.contains('\'') || p.contains('\\') || p.contains('\0') {
+                return Err(KonverterError::ConversionFailed(
+                    "font paths containing ', \\, or NUL are not supported".into(),
+                ));
+            }
+        }
+        let script = format!("Open('{input}'); Generate('{output}')");
         let args = vec!["-lang=ff".into(), "-c".into(), script];
         run_command("fontforge", &args, ctx)?;
         if !job.output.exists() {

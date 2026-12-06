@@ -40,6 +40,21 @@ impl ArchiveBackend {
                 .join(path)
         }
     }
+
+    fn make_temp_dir(job_id: u64) -> Result<PathBuf> {
+        let base = std::env::temp_dir();
+        for i in 0..1000u32 {
+            let p = base.join(format!("konverter-{}-{}-{}", job_id, std::process::id(), i));
+            match fs::create_dir(&p) {
+                Ok(_) => return Ok(p),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(KonverterError::Io(e)),
+            }
+        }
+        Err(KonverterError::ConversionFailed(
+            "failed to create temp dir".into(),
+        ))
+    }
 }
 
 impl Backend for ArchiveBackend {
@@ -57,7 +72,8 @@ impl Backend for ArchiveBackend {
     }
 
     fn available(&self) -> bool {
-        Self::has_7z() || tool_available("tar") || tool_available("zip")
+        // need an extraction tool; zip alone cannot extract.
+        Self::has_7z() || tool_available("tar")
     }
 
     fn supported_routes(&self) -> Vec<ConversionRoute> {
@@ -83,11 +99,7 @@ impl Backend for ArchiveBackend {
             return Err(KonverterError::ConversionFailed("canceled".into()));
         }
 
-        let tmp = std::env::temp_dir().join(format!("konverter-{}-{}", job.id, std::process::id()));
-        if tmp.exists() {
-            fs::remove_dir_all(&tmp)?;
-        }
-        fs::create_dir_all(&tmp)?;
+        let tmp = Self::make_temp_dir(job.id)?;
 
         // extract
         let extract_result: Result<()> = if Self::has_7z() {
@@ -99,13 +111,21 @@ impl Backend for ArchiveBackend {
             ];
             run_command(Self::seven_zip(), &args, ctx)
         } else if tool_available("tar") {
-            let args = vec![
-                "-xf".into(),
-                job.input.display().to_string(),
-                "-C".into(),
-                tmp.display().to_string(),
-            ];
-            run_command("tar", &args, ctx)
+            // tar fallback cannot reliably extract .7z
+            if job.from == "7z" {
+                Err(KonverterError::BackendUnavailable {
+                    backend: "archive".into(),
+                    hint: "Install 7-Zip (`7z`) to extract .7z archives".into(),
+                })
+            } else {
+                let args = vec![
+                    "-xf".into(),
+                    job.input.display().to_string(),
+                    "-C".into(),
+                    tmp.display().to_string(),
+                ];
+                run_command("tar", &args, ctx)
+            }
         } else {
             Err(KonverterError::BackendUnavailable {
                 backend: "archive".into(),
@@ -116,6 +136,11 @@ impl Backend for ArchiveBackend {
         if let Err(e) = extract_result {
             let _ = fs::remove_dir_all(&tmp);
             return Err(e);
+        }
+
+        if ctx.is_canceled() {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(KonverterError::ConversionFailed("canceled".into()));
         }
 
         // repack
