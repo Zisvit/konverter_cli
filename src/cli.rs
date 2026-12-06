@@ -51,4 +51,25 @@ mod tests {
             _ => panic!("wrong command"),
         }
     }
+
+    #[test]
+    fn parses_convert_with_output() {
+        let cli = Cli::parse_from([
+            "konverter",
+            "convert",
+            "in.json",
+            "--to",
+            "yaml",
+            "-o",
+            "out.yaml",
+        ]);
+        match cli.command.unwrap() {
+            Commands::Convert { input, to, output } => {
+                assert_eq!(input, PathBuf::from("in.json"));
+                assert_eq!(to, "yaml");
+                assert_eq!(output, Some(PathBuf::from("out.yaml")));
+            }
+            _ => panic!("wrong command"),
+        }
+    }
 }

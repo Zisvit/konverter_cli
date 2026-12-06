@@ -9,14 +9,14 @@ use core::backend::ConvertContext;
 use core::detect::detect_format;
 use core::job::ConversionJob;
 use core::registry_builder::build_registry;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-fn default_output(input: &PathBuf, to: &str) -> PathBuf {
+fn default_output(input: &Path, to: &str) -> PathBuf {
     let stem = input
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("output");
-    let parent = input.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let parent = input.parent().unwrap_or_else(|| Path::new("."));
     parent.join(format!("{stem}.{to}"))
 }
 
@@ -32,6 +32,7 @@ fn main() -> anyhow::Result<()> {
             let from = detect_format(&input).map(|f| f.id).ok_or_else(|| {
                 anyhow::anyhow!("cannot detect input format: {}", input.display())
             })?;
+            let to = to.trim().trim_start_matches('.').to_ascii_lowercase();
             let out = output.unwrap_or_else(|| default_output(&input, &to));
             let job = ConversionJob::new(1, input.clone(), out.clone(), from, to);
             let ctx = ConvertContext::default();
