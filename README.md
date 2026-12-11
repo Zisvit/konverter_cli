@@ -1,35 +1,27 @@
 # konverter
 
-Cross-platform terminal file converter (Rust + Ratatui) with a small TUI file browser and a CLI.
+> Кроссплатформенный терминальный конвертер файлов на Rust + Ratatui: TUI-браузер, очередь задач и CLI.
 
-It supports common built-in data conversions and can delegate to external tools when they are installed (FFmpeg, ImageMagick, LibreOffice, Pandoc, 7z/tar/zip, FontForge, Calibre).
+`konverter` объединяет файловый браузер, выбор формата и очередь конвертаций в одном TUI-интерфейсе. Для простых форматов есть встроенные конвертеры, а для медиа/документов/архивов проект использует внешние инструменты, если они установлены.
 
-## Features
+## Возможности
 
-- TUI mode (default): miniature file browser + target format picker + jobs panel.
-- CLI mode: `convert`, `list-formats`, `backends`, `detect`.
-- Format detection by extension, with magic-byte fallback.
-- Built-in data conversions: JSON/YAML/TOML/XML/CSV.
-- External backends (when available): ffmpeg, imagemagick, libreoffice, pandoc, archive tools, subtitle/font/ebook tools.
-- Safe output handling: refuses to overwrite existing output unless `--force` (CLI). TUI refuses overwriting an existing output by default; press `f` to toggle force overwrite.
+- **TUI по умолчанию** — браузер файлов + выбор целевого формата + панель задач.
+- **CLI** — `convert`, `list-formats`, `backends`, `detect`.
+- **Определение формата** по расширению и magic bytes.
+- **Встроенные data-конверсии**: JSON / YAML / TOML / XML / CSV.
+- **Внешние backends (опционально)**: FFmpeg, ImageMagick, LibreOffice, Pandoc, 7z/tar/zip, FontForge, Calibre и др.
+- **Безопасная запись**: не перезаписывает существующий output без `--force` (CLI) / без переключателя `f` (TUI).
 
-## Build
+## Быстрый старт
 
 ```bash
 cargo build
+cargo run --                    # TUI
+cargo run -- tui /path/to/dir   # TUI в конкретной директории
 ```
 
-## Run
-
-TUI:
-
-```bash
-cargo run --
-# or
-cargo run -- tui /path/to/dir
-```
-
-CLI examples:
+CLI:
 
 ```bash
 cargo run -- backends
@@ -39,37 +31,49 @@ cargo run -- convert ./input.json --to yaml -o ./output.yaml
 cargo run -- convert ./input.json --to yaml -o ./output.yaml --force
 ```
 
-## TUI keys
+## TUI клавиши
 
-- `q` quit
-- `Tab` switch pane (Browser / Formats / Jobs)
-- `Up/Down` move selection
-- `Enter` open directory
-- `Backspace` parent directory
-- `Space` mark/unmark file
-- `a` mark/unmark all files in current view
-- `.` toggle hidden files
-- `/` filter/search current directory
-- `c` convert marked/current file to selected format
-- `f` toggle force overwrite
-- `x` cancel selected running/queued job
-- `r` refresh
-- `o` open selected job output / current entry
-- `?` help
+| Клавиша | Действие |
+|---|---|
+| `q` | Выход |
+| `Tab` | Переключить панель (Browser / Formats / Jobs) |
+| `↑/↓` | Навигация |
+| `Enter` | Открыть директорию |
+| `Backspace` | Вверх |
+| `Space` | Отметить/снять файл |
+| `a` | Отметить/снять все файлы в текущем виде |
+| `.` | Показать/скрыть скрытые файлы |
+| `/` | Фильтр/поиск |
+| `c` | Конвертировать выбранное |
+| `f` | Переключить force overwrite |
+| `x` | Отменить выбранную задачу |
+| `r` | Обновить |
+| `o` | Открыть output / текущий элемент |
+| `?` | Помощь |
 
-The Jobs panel shows status and elapsed time for each job.
+Панель задач показывает статус и время выполнения.
 
-## Notes
+## Примечания
 
-- "All formats" is handled as a maximal practical registry: routes are exposed by backends; unavailable external tools are reported with install hints.
-- Archive conversion is repack/extract based (7z/tar/zip depending on tool/format).
-- Data conversions are best-effort (some formats like CSV/XML are lossy/shape-sensitive).
-- No shell command strings are used; external tools are executed via argv.
+- Поддержка «всех форматов» реализована как практический реестр маршрутов через backends; недоступные внешние инструменты показываются с подсказкой.
+- Конвертация архивов — это перепаковка/распаковка (7z/tar/zip в зависимости от инструмента).
+- Data-конверсии best-effort (CSV/XML могут быть чувствительны к структуре данных).
+- Внешние команды запускаются через argv (без shell-строк).
 
-## Development
+## Разработка
 
 ```bash
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
+```
+
+## Структура
+
+```text
+.
+├── src/            # cli/main/backends/tui/registry
+├── docs/           # планы/спеки
+├── Cargo.toml
+└── README.md
 ```
