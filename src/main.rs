@@ -20,6 +20,13 @@ fn default_output(input: &Path, to: &str) -> PathBuf {
     input.with_file_name(format!("{stem}.{to}"))
 }
 
+/// Write one line to stdout, returning false when stdout is closed (e.g. piped
+/// into `head`) so callers can stop printing instead of panicking on EPIPE.
+fn print_line(line: &str) -> bool {
+    use std::io::Write;
+    writeln!(std::io::stdout().lock(), "{line}").is_ok()
+}
+
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let registry = build_registry();
@@ -48,10 +55,20 @@ fn main() -> anyhow::Result<()> {
                     output.display()
                 );
             }
+            let output_existed = output.exists();
             let job = ConversionJob::new(1, input, output.clone(), detected.id, target);
             let ctx = ConvertContext::default();
-            let result = registry.convert(&job, &ctx)?;
-            println!("Converted -> {}", result.output.display());
+            let result = match registry.convert(&job, &ctx) {
+                Ok(result) => result,
+                Err(e) => {
+                    // Remove a partial output, but never a pre-existing file.
+                    if !output_existed {
+                        let _ = std::fs::remove_file(&output);
+                    }
+                    return Err(e.into());
+                }
+            };
+            let _ = print_line(&format!("Converted -> {}", result.output.display()));
         }
         Commands::ListFormats { available } => {
             let mut routes = registry.routes();
@@ -67,25 +84,32 @@ fn main() -> anyhow::Result<()> {
                         continue;
                     }
                 }
-                println!("{} -> {} ({})", r.from, r.to, r.backend);
+                if !print_line(&format!("{} -> {} ({})", r.from, r.to, r.backend)) {
+                    break;
+                }
             }
         }
         Commands::Backends => {
             for b in registry.backends_info() {
                 let status = if b.available { "available" } else { "missing" };
-                println!(
+                if !print_line(&format!(
                     "{}\t[{}]\ttools: {}\t{}",
                     b.name,
                     status,
                     b.tools.join(","),
                     b.install_hint
-                );
+                )) {
+                    break;
+                }
             }
         }
         Commands::Detect { input } => match detect_format(&input) {
-            Some(fmt) => println!("{}", fmt.id),
+            Some(fmt) => {
+                let _ = print_line(&fmt.id);
+            }
             None => {
-                eprintln!("unknown format: {}", input.display());
+                use std::io::Write;
+                let _ = writeln!(std::io::stderr(), "unknown format: {}", input.display());
                 std::process::exit(2);
             }
         },

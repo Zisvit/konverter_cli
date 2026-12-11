@@ -87,6 +87,11 @@ fn spawn_workers(
                     }
                 }
             };
+            if matches!(status, JobStatus::Failed(_) | JobStatus::Canceled) {
+                // The output did not exist when the job was queued (or was
+                // explicitly replaced), so a leftover file is a partial write.
+                let _ = std::fs::remove_file(&item.job.output);
+            }
             let _ = tx.send((item.id, status));
         });
     }
@@ -138,6 +143,13 @@ fn open_path(path: &PathBuf) {
 }
 
 pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
+    // If a file path was given, start browsing in its directory.
+    let mut start = start;
+    if start.is_file() {
+        if let Some(parent) = start.parent() {
+            start = parent.to_path_buf();
+        }
+    }
     let _guard = TerminalGuard::enter()?;
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
 
@@ -158,13 +170,18 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                     if !entry.is_dir() {
                         if let Some(fmts) = formats_for_input(&registry, entry) {
                             if app.formats != fmts {
+                                // keep the same target format selected when possible
+                                let previous = app.formats.get(app.format_selected).cloned();
                                 app.formats = fmts;
-                                if app.format_selected >= app.formats.len() {
-                                    app.format_selected = app.formats.len().saturating_sub(1);
-                                }
+                                app.format_selected = previous
+                                    .and_then(|p| app.formats.iter().position(|f| *f == p))
+                                    .unwrap_or(0);
                             }
                         } else if app.formats != base_formats {
                             app.formats = base_formats.clone();
+                            if app.format_selected >= app.formats.len() {
+                                app.format_selected = app.formats.len().saturating_sub(1);
+                            }
                         }
                     }
                 }
@@ -377,6 +394,7 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                             }
                         };
                         let mut started = 0usize;
+                        let mut last_error: Option<String> = None;
                         for input in targets {
                             if input.is_dir() {
                                 continue;
@@ -384,32 +402,43 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                             let from = match detect_format(&input) {
                                 Some(f) => f.id,
                                 None => {
-                                    app.message =
-                                        format!("Cannot detect format: {}", input.display());
+                                    last_error =
+                                        Some(format!("Cannot detect format: {}", input.display()));
                                     continue;
                                 }
                             };
                             let output = default_output(&input, &to);
                             if output == input {
-                                app.message =
-                                    format!("Refusing to overwrite source: {}", input.display());
+                                last_error = Some(format!(
+                                    "Refusing to overwrite source: {}",
+                                    input.display()
+                                ));
                                 continue;
                             }
-                            if output.exists() {
-                                app.message =
-                                    format!("Output exists (remove first): {}", output.display());
-                                continue;
-                            }
-                            // ensure route exists / available
+                            // ensure route exists / available before touching any output
                             if let Some((_r, available)) = registry.find_route(&from, &to) {
                                 if !available {
-                                    app.message =
-                                        format!("No available backend for {from} -> {to}");
+                                    last_error =
+                                        Some(format!("No available backend for {from} -> {to}"));
                                     continue;
                                 }
                             } else {
-                                app.message = format!("No route for {from} -> {to}");
+                                last_error = Some(format!("No route for {from} -> {to}"));
                                 continue;
+                            }
+                            if output.exists() {
+                                if !app.force_overwrite {
+                                    last_error = Some(format!(
+                                        "Output exists (press 'f' to enable force, or remove): {}",
+                                        output.display()
+                                    ));
+                                    continue;
+                                }
+                                if let Err(e) = std::fs::remove_file(&output) {
+                                    last_error =
+                                        Some(format!("Cannot remove {}: {e}", output.display()));
+                                    continue;
+                                }
                             }
                             let id = app.next_job_id;
                             app.next_job_id += 1;
@@ -438,15 +467,16 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                             match tx_work.send(WorkItem { id, job, ctx }) {
                                 Ok(_) => started += 1,
                                 Err(e) => {
-                                    app.message = format!("Queue error: {e}");
+                                    last_error = Some(format!("Queue error: {e}"));
                                 }
                             }
                         }
                         app.marked.clear();
-                        app.message = if started == 0 {
-                            "No jobs started".into()
-                        } else {
-                            format!("Queued {started} job(s)")
+                        app.message = match (started, last_error) {
+                            (0, Some(err)) => err,
+                            (0, None) => "No jobs started".into(),
+                            (n, Some(err)) => format!("Queued {n} job(s); last issue: {err}"),
+                            (n, None) => format!("Queued {n} job(s)"),
                         };
                     }
                     KeyCode::Char('r') => {
@@ -463,6 +493,7 @@ pub fn run(start: PathBuf, registry: Registry) -> Result<()> {
                                 JobStatus::Running | JobStatus::Queued => {
                                     job.cancel.store(true, Ordering::Relaxed);
                                     job.status = JobStatus::Canceled;
+                                    job.finished_at = Some(Instant::now());
                                     app.message = format!("Canceled job #{}", job.id);
                                 }
                                 _ => {
